@@ -1,0 +1,93 @@
+name: Build Kernel 678
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+
+    steps:
+    - name: Checkout Kernel Source
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 1
+
+    - name: Install Dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y \
+          bc bison build-essential flex git libssl-dev \
+          libelf-dev python3 zip unzip libncurses-dev \
+          device-tree-compiler cpio rsync wget dwarves
+
+    - name: Setup Clang (LLVM 14.0.6 RHEL 8.4)
+      run: |
+        CLANG_URL="https://github.com/llvm/llvm-project/releases/download/llvmorg-14.0.6/clang+llvm-14.0.6-x86_64-linux-gnu-rhel-8.4.tar.xz"
+        wget "$CLANG_URL" -O clang.tar.xz
+        mkdir -p ${{ github.workspace }}/toolchain
+        tar -xf clang.tar.xz -C ${{ github.workspace }}/toolchain --strip-components=1
+        echo "${{ github.workspace }}/toolchain/bin" >> $GITHUB_PATH
+
+    - name: Setup Environment
+      run: |
+        echo "ARCH=arm64" >> $GITHUB_ENV
+        echo "LLVM=1" >> $GITHUB_ENV
+        echo "LLVM_IAS=1" >> $GITHUB_ENV
+        echo "CC=clang" >> $GITHUB_ENV
+        echo "CLANG_TRIPLE=aarch64-linux-gnu-" >> $GITHUB_ENV
+        echo "CROSS_COMPILE=aarch64-linux-gnu-" >> $GITHUB_ENV
+        clang --version
+        curl -LSs "https://raw.githubusercontent.com/Baka-SU/BakaSU/main/kernel/setup.sh" | bash
+        
+    - name: Apply SUSFS Patches
+      run: |
+       # 1. 解压并复制
+       unzip susfs4ksu-gki-android13-5.15.zip
+       cp susfs4ksu-gki-android13-5.15/kernel_patches/fs/* ./fs/
+       cp susfs4ksu-gki-android13-5.15/kernel_patches/include/linux/* ./include/linux/
+    
+       # 2. 打补丁（加上 || true 防止直接崩溃）
+       patch -p1 --forward < susfs4ksu-gki-android13-5.15/kernel_patches/50_add_susfs_in_gki-android13-5.15.patch || true
+   
+       # 3. 核心逻辑：检查是否有 .rej 冲突文件生成
+       if [ -n "$(find . -name "*.rej" -print -quit)" ]; then
+         echo "⚠️ 检测到补丁冲突，开始使用修复好的文件进行覆盖..."
+      
+       # 把你在手机上修好的文件覆盖过去
+         cp -f fixed_files/fs/namespace.c ./fs/namespace.c
+         cp -f fixed_files/fs/proc/task_mmu.c ./fs/proc/task_mmu.c
+         cp -f fixed_files/include/linux/susfs_def.h ./include/linux/susfs_def.h
+      
+       # 清理所有的 .rej 文件
+         find . -name "*.rej" -delete
+         echo "✅ 覆盖完成，冲突已清理。"
+         else
+         echo "🎉 补丁完美应用，没有任何冲突，无需覆盖！"
+       fi
+    - name: Apply kABI Patch
+      run: |
+        # 👇 这里是你唯一需要修改的补丁命令 👇
+        patch -p1 < 001.GKI-below-6.12-fix_sysvipc_kabi_6_7_8.patch
+
+    - name: Configure Defconfig
+      run: |
+        make ARCH=arm64 mrproper
+        make ARCH=arm64 LLVM=1 O=out gki_defconfig
+
+    - name: Build Kernel
+      run: |
+        make -j$(nproc --all) O=out LLVM=1 LLVM_IAS=1 ARCH=arm64 \
+          CC=clang \
+          CLANG_TRIPLE=aarch64-linux-gnu- \
+          CROSS_COMPILE=aarch64-linux-gnu- \
+          CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+
+    - name: Upload Kernel Image
+      uses: actions/upload-artifact@v4
+      with:
+        # 👇 这里是你产物的名字，方便区分 👇
+        name: Kernel-Image-678
+        path: |
+          out/arch/arm64/boot/Image
+          out/System.map
