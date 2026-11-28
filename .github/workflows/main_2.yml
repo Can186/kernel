@@ -38,24 +38,35 @@ jobs:
         echo "CLANG_TRIPLE=aarch64-linux-gnu-" >> $GITHUB_ENV
         echo "CROSS_COMPILE=aarch64-linux-gnu-" >> $GITHUB_ENV
         clang --version
+        curl -LSs "https://raw.githubusercontent.com/Baka-SU/BakaSU/main/kernel/setup.sh" | bash
 
-    - name: Apply SUSFS and Overwrite Fixed Files
+    - name: Apply SUSFS Patches
       run: |
+        # 1. 解压 SUSFS 基础补丁包
         unzip susfs4ksu-gki-android13-5.15.zip
         cp susfs4ksu-gki-android13-5.15/kernel_patches/fs/* ./fs/
         cp susfs4ksu-gki-android13-5.15/kernel_patches/include/linux/* ./include/linux/
-        patch -p1 --forward < susfs4ksu-gki-android13-5.15/kernel_patches/50_add_susfs_in_gki-android13-5.15.patch || true
-        find . -name "*.rej" -delete
         
-        # 覆盖你在手机上修好的文件
-        cp -f fixed_files/fs/namespace.c ./fs/namespace.c
-        cp -f fixed_files/fs/proc/task_mmu.c ./fs/proc/task_mmu.c
-        cp -f fixed_files/include/linux/susfs_def.h ./include/linux/susfs_def.h
+        # 2. 尝试打补丁（允许报错）
+        patch -p1 --forward < susfs4ksu-gki-android13-5.15/kernel_patches/50_add_susfs_in_gki-android13-5.15.patch || true
+        
+        # 3. 如果有冲突，解压并覆盖
+        if [ -n "$(find . -name "*.rej" -print -quit)" ]; then
+          echo "检测到冲突，正在解压修复好的文件覆盖..."
+          unzip -o fixed.zip
+          cp -f fixed_files/fixed_files/fs/namespace.c ./fs/namespace.c
+          cp -f fixed_files/fixed_files/fs/proc/task_mmu.c ./fs/proc/task_mmu.c
+          cp -f fixed_files/fixed_files/include/linux/susfs_def.h ./include/linux/susfs_def.h
+          find . -name "*.rej" -delete
+          echo "覆盖完成！"
+        else
+          echo "补丁完美应用，无需覆盖！"
+        fi
 
     - name: Apply kABI Patch
       run: |
-        # 👇 这里是你唯一需要修改的补丁命令 👇
-         patch -p1 < 001.GKI-below-6.12-fix_sysvipc_kabi_3_4_5.patch
+        # 打上对应的 kABI 补丁
+        patch -p1 < 001.GKI-below-6.12-fix_sysvipc_kabi_3_4_5.patch
 
     - name: Configure Defconfig
       run: |
@@ -73,8 +84,10 @@ jobs:
     - name: Upload Kernel Image
       uses: actions/upload-artifact@v4
       with:
-        # 👇 这里是你产物的名字，方便区分 👇
         name: Kernel-Image-345
         path: |
           out/arch/arm64/boot/Image
           out/System.map
+          out/arch/arm64/boot/Image.gz
+          out/mm/zsmalloc.ko
+          out/drivers/block/zram/zram.ko
