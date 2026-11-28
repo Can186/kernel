@@ -84,7 +84,7 @@ jobs:
     - name: Upload Kernel Image
       uses: actions/upload-artifact@v4
       with:
-        name: Kernel-Image-678
+        name: Kernel-Image-678_SUU_NOVA
         path: |
           out/arch/arm64/boot/Image
           out/System.map
