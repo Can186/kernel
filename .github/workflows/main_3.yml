@@ -54,9 +54,9 @@ jobs:
         if [ -n "$(find . -name "*.rej" -print -quit)" ]; then
           echo "检测到冲突，正在解压修复好的文件覆盖..."
           unzip -o fixed.zip
-          cp -f fixed_files/fixed_files/fs/namespace.c ./fs/namespace.c
-          cp -f fixed_files/fixed_files/fs/proc/task_mmu.c ./fs/proc/task_mmu.c
-          cp -f fixed_files/fixed_files/include/linux/susfs_def.h ./include/linux/susfs_def.h
+          cp -f fixed_files/fs/namespace.c ./fs/namespace.c
+          cp -f fixed_files/fs/proc/task_mmu.c ./fs/proc/task_mmu.c
+          cp -f fixed_files/include/linux/susfs_def.h ./include/linux/susfs_def.h
           find . -name "*.rej" -delete
           echo "覆盖完成！"
         else
