@@ -1,4 +1,4 @@
-name: Build Kernel 123
+name: Build Kernel 345_BakaSU
 
 on:
   workflow_dispatch:
@@ -38,8 +38,8 @@ jobs:
         echo "CLANG_TRIPLE=aarch64-linux-gnu-" >> $GITHUB_ENV
         echo "CROSS_COMPILE=aarch64-linux-gnu-" >> $GITHUB_ENV
         clang --version
-        curl -LSs "https://git.zako.shirkneko.top:20004/shirkneko/SukiSU/raw/branch/main/kernel/setup.sh" | bash -s builtin-new
-
+        curl -LSs "https://raw.githubusercontent.com/Baka-SU/BakaSU/main/kernel/setup.sh" | bash
+        
     - name: Apply SUSFS Patches
       run: |
         # 1. 解压 SUSFS 基础补丁包
@@ -66,7 +66,7 @@ jobs:
     - name: Apply kABI Patch
       run: |
         # 打上对应的 kABI 补丁
-        patch -p1 < 001.GKI-below-6.12-fix_sysvipc_kabi_1_2_3.patch
+        patch -p1 < 001.GKI-below-6.12-fix_sysvipc_kabi_3_4_5.patch
 
     - name: Configure Defconfig
       run: |
@@ -84,7 +84,7 @@ jobs:
     - name: Upload Kernel Image
       uses: actions/upload-artifact@v4
       with:
-        name: Kernel-Image-123_Sukisu_Nova
+        name: Kernel-Image-345
         path: |
           out/arch/arm64/boot/Image
           out/System.map
