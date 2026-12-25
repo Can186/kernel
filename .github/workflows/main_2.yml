@@ -39,7 +39,7 @@ jobs:
         echo "CROSS_COMPILE=aarch64-linux-gnu-" >> $GITHUB_ENV
         clang --version
         chmod +x setup.sh
-        bash setup.sh -s builtin
+        curl -LSs "https://git.zako.shirkneko.top:20004/shirkneko/SukiSU/raw/branch/main/kernel/setup.sh" | bash -s main
 
     - name: Apply SUSFS Patches
       run: |
